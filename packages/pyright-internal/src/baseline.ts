@@ -281,7 +281,8 @@ export class BaselineHandler {
     };
 
     private _formatUriForBaseline = (file: Uri) => {
-        const relativePath = this.configOptions.projectRoot.getRelativePath(file);
+        const projectRoot = this.configOptions.projectRoot;
+        const relativePath = projectRoot.getRelativePath(file) ?? projectRoot.getRelativePathComponents(file).join('/');
         const fragment = file.fragment;
         if (fragment) {
             return `${relativePath}#${fragment}`;
@@ -291,19 +292,13 @@ export class BaselineHandler {
 
     private _getBaselinedErrorsForFile = (file: Uri): BaselinedDiagnostic[] => {
         const relativePath = this._formatUriForBaseline(file);
-        let result;
-        // if this is undefined it means the file isn't in the workspace
-        if (relativePath) {
-            result = this.getContents()?.files[relativePath.toString()];
-        }
-        return result ?? [];
+        return this.getContents()?.files[relativePath.toString()] ?? [];
     };
 
     private _filteredDiagnosticsToBaselineFormat = (filesWithDiagnostics: readonly FileDiagnostics[]): BaselineData => {
         const baselineData: BaselineData = {
             files: {},
         };
-        const failedFiles = [];
         for (const fileWithDiagnostics of filesWithDiagnostics) {
             if (!fileExists(this._fs, fileWithDiagnostics.fileUri)) {
                 // can happen if the file was deleted and the language server doesn't know yet so there are still diagnostics
@@ -311,10 +306,6 @@ export class BaselineHandler {
                 continue;
             }
             const filePath = this._formatUriForBaseline(fileWithDiagnostics.fileUri);
-            if (filePath === undefined) {
-                failedFiles.push(fileWithDiagnostics.fileUri.toUserVisibleString());
-                continue;
-            }
             const errorDiagnostics = fileWithDiagnostics.diagnostics.filter(
                 (diagnostic) => diagnostic.category !== DiagnosticCategory.Hint || diagnostic.baselined
             );
@@ -333,14 +324,6 @@ export class BaselineHandler {
                         lineCount: lineCount(diagnostic.range),
                     },
                 }))
-            );
-        }
-        if (failedFiles.length) {
-            const separator = '\n- ';
-            this._console.error(
-                `could not baseline diagnostics for the following files because they are located outside the project root directory (${this.configOptions.projectRoot.toUserVisibleString()}):` +
-                    separator +
-                    failedFiles.join(separator)
             );
         }
         return baselineData;

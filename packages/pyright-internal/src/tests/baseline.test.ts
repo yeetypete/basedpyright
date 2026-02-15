@@ -22,6 +22,21 @@ test('baselined error reported as a hint', () => {
     });
 });
 
+test('baselined error in file outside project root reported as a hint', () => {
+    const sampleFolder = path.join('baseline', 'baselined_outside_project_root');
+    const projectFolder = path.join(sampleFolder, 'project');
+    const analysisResults = typeAnalyzeSampleFiles(
+        [path.join(sampleFolder, 'outside.py')],
+        (serviceProvider) => new BasedConfigOptions(Uri.file(resolveSampleFilePath(projectFolder), serviceProvider))
+    );
+
+    validateResultsButBased(analysisResults, {
+        errors: [{ line: 1, code: DiagnosticRule.reportUndefinedVariable }],
+        hints: [{ line: 0, code: DiagnosticRule.reportAssignmentType, baselined: true }],
+        warnings: [{ line: 1, code: DiagnosticRule.reportUnusedExpression }],
+    });
+});
+
 test('baselined error that can use a diagnostic tag gets converted to a hint', () => {
     //TODO: figure out a way to test the diagnostic tag, but the logic for that is now entirely handled in the language server
     const analysisResults = typeAnalyzeFilesWithBaseline('baselined_hint', ['foo.py']);
